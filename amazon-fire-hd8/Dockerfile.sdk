@@ -1,0 +1,15 @@
+FROM tanen-et1-sdk:api16
+
+RUN mkdir -p /opt/sdk/android-28 /opt/sdk/conscrypt/lib/arm64-v8a /tmp/dl && \
+    curl -fsSL https://dl.google.com/android/repository/platform-28_r06.zip -o /tmp/dl/p28.zip && \
+    unzip -qo /tmp/dl/p28.zip -d /tmp/dl/p28 && \
+    mv /tmp/dl/p28/*/* /opt/sdk/android-28/ 2>/dev/null || mv /tmp/dl/p28/* /opt/sdk/android-28/ && \
+    curl -fsSL https://repo1.maven.org/maven2/org/conscrypt/conscrypt-android/2.5.2/conscrypt-android-2.5.2.aar -o /tmp/dl/conscrypt.aar && \
+    unzip -qo -j /tmp/dl/conscrypt.aar jni/arm64-v8a/libconscrypt_jni.so -d /opt/sdk/conscrypt/lib/arm64-v8a && \
+    rm -rf /tmp/dl && \
+    test -f /opt/sdk/android-28/android.jar && \
+    test -f /opt/sdk/conscrypt/lib/armeabi-v7a/libconscrypt_jni.so && \
+    test -f /opt/sdk/conscrypt/lib/arm64-v8a/libconscrypt_jni.so && \
+    chmod -R a+rX /opt/sdk
+
+WORKDIR /work

@@ -1,0 +1,13 @@
+**/build/
+**/dist/
+**/keystore/
+**/*.apk
+**/*.aab
+**/*.apks
+**/*.idsig
+**/*.jks
+**/*.keystore
+**/keystore.properties
+.DS_Store
+__pycache__/
+*.pyc

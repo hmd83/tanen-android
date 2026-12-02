@@ -1,0 +1,15 @@
+Tanen Android App
+Copyright 2026 Hussein Daj (https://tanen.eu)
+
+This product includes software developed for the Tanen & BEEP ecosystem
+and bundles the following third-party components:
+
+1. Google Conscrypt (https://conscrypt.org/)
+   Licensed under the Apache License, Version 2.0.
+
+2. Mozilla CA Certificate Store (bundled as res/raw/cacerts_2026.pem)
+   Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
+
+3. BEEP / Tanen API Protocol Compatibility
+   Compatible with https://app.beep.nl (https://api.beep.nl) and
+   https://app.tanen.eu (https://api.tanen.eu).

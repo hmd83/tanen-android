@@ -1,0 +1,38 @@
+FROM debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        openjdk-21-jdk-headless \
+        curl \
+        unzip \
+        zip \
+        ca-certificates \
+        python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /opt/sdk/android-36 /opt/sdk/build-tools /opt/sdk/conscrypt /tmp/dl && \
+    curl -fsSL https://dl.google.com/android/repository/platform-36_r02.zip -o /tmp/dl/p36.zip && \
+    unzip -qo /tmp/dl/p36.zip -d /tmp/dl/p36 && \
+    mv /tmp/dl/p36/*/* /opt/sdk/android-36/ 2>/dev/null || mv /tmp/dl/p36/* /opt/sdk/android-36/ && \
+    curl -fsSL https://dl.google.com/android/repository/build-tools_r36_linux.zip -o /tmp/dl/bt36.zip && \
+    unzip -qo /tmp/dl/bt36.zip -d /tmp/dl/bt36 && \
+    mv /tmp/dl/bt36/*/* /opt/sdk/build-tools/ 2>/dev/null || mv /tmp/dl/bt36/* /opt/sdk/build-tools/ && \
+    curl -fsSL https://repo1.maven.org/maven2/org/conscrypt/conscrypt-android/2.10.0/conscrypt-android-2.10.0.aar -o /tmp/dl/conscrypt.aar && \
+    unzip -qo /tmp/dl/conscrypt.aar classes.jar -d /opt/sdk/conscrypt && \
+    unzip -qo /tmp/dl/conscrypt.aar "jni/*" -d /tmp/dl/con_jni && \
+    mv /tmp/dl/con_jni/jni /opt/sdk/conscrypt/lib && \
+    curl -fsSL https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o /opt/sdk/bundletool.jar && \
+    rm -rf /tmp/dl && \
+    test -f /opt/sdk/android-36/android.jar && \
+    test -x /opt/sdk/build-tools/aapt2 && \
+    test -x /opt/sdk/build-tools/d8 && \
+    test -x /opt/sdk/build-tools/zipalign && \
+    test -f /opt/sdk/build-tools/lib/apksigner.jar && \
+    test -f /opt/sdk/conscrypt/classes.jar && \
+    test -f /opt/sdk/conscrypt/lib/arm64-v8a/libconscrypt_jni.so && \
+    test -f /opt/sdk/conscrypt/lib/armeabi-v7a/libconscrypt_jni.so && \
+    test -f /opt/sdk/conscrypt/lib/x86/libconscrypt_jni.so && \
+    test -f /opt/sdk/conscrypt/lib/x86_64/libconscrypt_jni.so && \
+    test -f /opt/sdk/bundletool.jar && \
+    chmod -R a+rX /opt/sdk
+
+WORKDIR /work

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="TanenTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/tanen_bg</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorPrimary">#F0A500</item>
+        <item name="android:colorPrimaryDark">#0C1017</item>
+        <item name="android:colorAccent">#0A6B33</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColor">#0C1017</item>
+        <item name="android:buttonStyle">@style/TanenButton</item>
+    </style>
+</resources>

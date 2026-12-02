@@ -1,0 +1,29 @@
+FROM debian:trixie-slim
+
+RUN apt-get update -qq && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+        ca-certificates curl unzip zip openssl python3 openjdk-21-jdk-headless && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /opt/sdk/conscrypt/lib/armeabi-v7a /tmp/dl && \
+    curl -fsSL https://dl.google.com/android/repository/android-16_r05.zip -o /tmp/dl/p16.zip && \
+    unzip -qo /tmp/dl/p16.zip -d /tmp/dl/p16 && \
+    mv /tmp/dl/p16/* /opt/sdk/android-16 && \
+    curl -fsSL https://dl.google.com/android/repository/build-tools_r28.0.3-linux.zip -o /tmp/dl/bt.zip && \
+    unzip -qo /tmp/dl/bt.zip -d /tmp/dl/bt && \
+    mv /tmp/dl/bt/* /opt/sdk/build-tools && \
+    curl -fsSL https://repo1.maven.org/maven2/org/conscrypt/conscrypt-android/2.5.2/conscrypt-android-2.5.2.aar -o /tmp/dl/conscrypt.aar && \
+    unzip -qo -j /tmp/dl/conscrypt.aar classes.jar -d /opt/sdk/conscrypt && \
+    unzip -qo -j /tmp/dl/conscrypt.aar jni/armeabi-v7a/libconscrypt_jni.so -d /opt/sdk/conscrypt/lib/armeabi-v7a && \
+    rm -rf /tmp/dl && \
+    test -f /opt/sdk/android-16/android.jar && \
+    test -x /opt/sdk/build-tools/aapt && \
+    test -x /opt/sdk/build-tools/d8 && \
+    test -x /opt/sdk/build-tools/zipalign && \
+    test -f /opt/sdk/build-tools/lib/apksigner.jar && \
+    test -f /opt/sdk/conscrypt/classes.jar && \
+    test -f /opt/sdk/conscrypt/lib/armeabi-v7a/libconscrypt_jni.so
+
+RUN chmod -R a+rX /opt/sdk
+
+WORKDIR /work
