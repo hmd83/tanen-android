@@ -27,6 +27,7 @@ public final class WeightPanel {
 
     private final MainActivity host;
     private final ScrollView root;
+    private final PullToRefreshLayout refreshLayout;
     private final LinearLayout container;
 
     private Button selectorBtn;
@@ -62,6 +63,14 @@ public final class WeightPanel {
         root.setFillViewport(true);
         root.setBackgroundColor(Theme.BG);
 
+        refreshLayout = new PullToRefreshLayout(host, root);
+        refreshLayout.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                WeightPanel.this.host.onPullRefresh(1);
+            }
+        });
+
         container = new LinearLayout(host);
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = Theme.dp(host, 8);
@@ -72,7 +81,11 @@ public final class WeightPanel {
     }
 
     public View getView() {
-        return root;
+        return refreshLayout;
+    }
+
+    public void setRefreshing(boolean refreshing) {
+        refreshLayout.setRefreshing(refreshing);
     }
 
     public boolean isShowTemp() {

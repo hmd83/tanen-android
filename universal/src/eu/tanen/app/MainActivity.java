@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
 
     // App state
     private int activeTab = 0; // 0=hives, 1=weight, 2=inspect, 3=settings
+    private int refreshSeq = 0;
+    private boolean refreshingUi = false;
     private boolean lastNetworkOnline = false;
     private List<Models.Apiary> apiaries = new ArrayList<Models.Apiary>();
     private List<Models.HiveItem> hives = new ArrayList<Models.HiveItem>();
@@ -128,6 +130,10 @@ public class MainActivity extends Activity {
         devices = api.getCachedDevices();
         checklist = api.getCachedChecklist();
         reconcileLocationNames();
+        for (Models.HiveItem h : hives) {
+            Models.DeviceItem dev = findDeviceForHive(h);
+            if (dev != null) h.snapshot = api.getCachedLastValues(dev.id);
+        }
         restoreSelection();
 
         rebuildRootUi();
@@ -167,6 +173,14 @@ public class MainActivity extends Activity {
             showWorkspace();
         } else {
             showLogin();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (isSignedInOrPublic() && activeTab == 0 && hivesPanel != null) {
+            rerenderHives();
         }
     }
 
@@ -669,7 +683,24 @@ public class MainActivity extends Activity {
         loginScroll.addView(loginOuter, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
+    private void clearAllRefreshing() {
+        refreshingUi = false;
+        if (hivesPanel != null) hivesPanel.setRefreshing(false);
+        if (weightPanel != null) weightPanel.setRefreshing(false);
+        if (inspectPanel != null) inspectPanel.setRefreshing(false);
+        if (settingsPanel != null) settingsPanel.setRefreshing(false);
+    }
+
+    private void syncActiveTabRefreshing(boolean active) {
+        refreshingUi = active;
+        if (hivesPanel != null) hivesPanel.setRefreshing(active && activeTab == 0);
+        if (weightPanel != null) weightPanel.setRefreshing(active && activeTab == 1);
+        if (inspectPanel != null) inspectPanel.setRefreshing(active && activeTab == 2);
+        if (settingsPanel != null) settingsPanel.setRefreshing(active && activeTab == 3);
+    }
+
     private void showLogin() {
+        clearAllRefreshing();
         refreshAppBtn.setVisibility(View.GONE);
         tabBarLayout.setVisibility(View.GONE);
         contentFrame.removeAllViews();
@@ -701,6 +732,10 @@ public class MainActivity extends Activity {
         else if (tab == 1) rerenderWeight();
         else if (tab == 2) inspectPanel.render();
         else if (tab == 3) settingsPanel.render();
+
+        if (refreshingUi) {
+            syncActiveTabRefreshing(true);
+        }
     }
 
     private void updateStatusPill() {
@@ -783,6 +818,7 @@ public class MainActivity extends Activity {
     }
 
     public void signOut() {
+        clearAllRefreshing();
         store.clearSession();
         store.clearAllCaches();
         apiaries.clear();
@@ -878,88 +914,151 @@ public class MainActivity extends Activity {
 
     // --- Data Syncing ---
 
+    public void onPullRefresh(int tab) {
+        if (!isSignedInOrPublic()) {
+            clearAllRefreshing();
+            return;
+        }
+        if (tab == 1 && (selectedDevice != null || (isPublicDashboardMode() && selectedHive != null))) {
+            final int seq = ++refreshSeq;
+            syncActiveTabRefreshing(true);
+            loadWeightMeasurements(weightPanel.getCurrentInterval(), weightPanel.getCurrentIndex(), true, new Runnable() {
+                @Override public void run() {
+                    if (seq == refreshSeq) clearAllRefreshing();
+                }
+            });
+        } else if (tab == 2 && inspectPanel != null && inspectPanel.isShowingHistory()
+                && selectedHive != null && !isPublicDashboardMode()) {
+            final int seq = ++refreshSeq;
+            syncActiveTabRefreshing(true);
+            loadHiveInspections(true, new Runnable() {
+                @Override public void run() {
+                    if (seq == refreshSeq) clearAllRefreshing();
+                }
+            });
+        } else {
+            refreshAllData(true);
+        }
+    }
+
     public void refreshAllData(final boolean notifyOnSuccess) {
+        final int seq = notifyOnSuccess ? ++refreshSeq : refreshSeq;
+        if (notifyOnSuccess) {
+            syncActiveTabRefreshing(true);
+        }
+        final Runnable finishSpinner = notifyOnSuccess ? new Runnable() {
+            @Override public void run() {
+                if (seq == refreshSeq) clearAllRefreshing();
+            }
+        } : null;
+
         bg.execute(new Runnable() {
             @Override public void run() {
-                if (isPublicDashboardMode()) {
-                    try {
-                        List<Models.HiveItem> pubHives = api.fetchPublicDashboardHives(store.getPublicDashboardCode());
-                        hives = pubHives;
-                        apiaries.clear();
-                        devices.clear();
-                        lastNetworkOnline = true;
-                        ensureSelectedTarget();
-                        mainHandler.post(new Runnable() {
-                            @Override public void run() {
-                                updateStatusPill();
-                                rerenderAllVisible();
-                                if (selectedHive != null) loadWeightMeasurements(weightPanel.getCurrentInterval(), weightPanel.getCurrentIndex());
-                            }
-                        });
-                    } catch (final TanenApiClient.ApiException e) {
-                        lastNetworkOnline = false;
-                        mainHandler.post(new Runnable() {
-                            @Override public void run() {
-                                updateStatusPill();
-                                showBanner(e.getMessage(), Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
-                            }
-                        });
-                    }
-                    return;
-                }
-
-                boolean anyNetError = false;
                 try {
-                    apiaries = api.fetchLocations(true);
-                    hives = api.fetchHives(true);
-                    devices = api.fetchDevices(true);
-                    checklist = api.fetchDefaultChecklist(true);
-                    lastNetworkOnline = true;
+                    if (isPublicDashboardMode()) {
+                        try {
+                            List<Models.HiveItem> pubHives = api.fetchPublicDashboardHives(store.getPublicDashboardCode());
+                            hives = pubHives;
+                            apiaries.clear();
+                            devices.clear();
+                            lastNetworkOnline = true;
+                            ensureSelectedTarget();
+                            mainHandler.post(new Runnable() {
+                                @Override public void run() {
+                                    updateStatusPill();
+                                    rerenderAllVisible();
+                                    if (notifyOnSuccess) hideBanner();
+                                    boolean chainedWeight = selectedHive != null && activeTab == 1;
+                                    if (selectedHive != null) {
+                                        loadWeightMeasurements(weightPanel.getCurrentInterval(),
+                                                weightPanel.getCurrentIndex(), false,
+                                                chainedWeight ? finishSpinner : null);
+                                    }
+                                    if (!chainedWeight && finishSpinner != null) {
+                                        finishSpinner.run();
+                                    }
+                                }
+                            });
+                        } catch (final TanenApiClient.ApiException e) {
+                            lastNetworkOnline = false;
+                            mainHandler.post(new Runnable() {
+                                @Override public void run() {
+                                    updateStatusPill();
+                                    showBanner(e.getMessage(), Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
+                                    if (finishSpinner != null) finishSpinner.run();
+                                }
+                            });
+                        }
+                        return;
+                    }
 
-                    for (Models.HiveItem h : hives) {
-                        Models.DeviceItem dev = findDeviceForHive(h);
-                        if (dev != null) {
-                            try {
-                                h.snapshot = api.fetchLastValues(dev.id, true);
-                            } catch (Throwable ignored) {
-                                h.snapshot = api.getCachedLastValues(dev.id);
+                    boolean anyNetError = false;
+                    try {
+                        apiaries = api.fetchLocations(true);
+                        hives = api.fetchHives(true);
+                        devices = api.fetchDevices(true);
+                        checklist = api.fetchDefaultChecklist(true);
+                        lastNetworkOnline = true;
+
+                        for (Models.HiveItem h : hives) {
+                            Models.DeviceItem dev = findDeviceForHive(h);
+                            if (dev != null) {
+                                try {
+                                    h.snapshot = api.fetchLastValues(dev.id, true);
+                                } catch (Throwable ignored) {
+                                    h.snapshot = api.getCachedLastValues(dev.id);
+                                }
                             }
                         }
+                    } catch (TanenApiClient.ApiException e) {
+                        anyNetError = e.networkError;
+                        lastNetworkOnline = false;
+                        apiaries = api.getCachedLocations();
+                        hives = api.getCachedHives();
+                        devices = api.getCachedDevices();
+                        checklist = api.getCachedChecklist();
+                        for (Models.HiveItem h : hives) {
+                            Models.DeviceItem dev = findDeviceForHive(h);
+                            if (dev != null) h.snapshot = api.getCachedLastValues(dev.id);
+                        }
                     }
-                } catch (TanenApiClient.ApiException e) {
-                    anyNetError = e.networkError;
-                    lastNetworkOnline = false;
-                    apiaries = api.getCachedLocations();
-                    hives = api.getCachedHives();
-                    devices = api.getCachedDevices();
-                    checklist = api.getCachedChecklist();
-                    for (Models.HiveItem h : hives) {
-                        Models.DeviceItem dev = findDeviceForHive(h);
-                        if (dev != null) h.snapshot = api.getCachedLastValues(dev.id);
-                    }
+
+                    reconcileLocationNames();
+                    ensureSelectedTarget();
+
+                    final boolean offlineNotice = anyNetError;
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            updateStatusPill();
+                            rerenderAllVisible();
+                            if (offlineNotice) {
+                                showBanner(I18n.t("err_network"), Theme.ACCENT_SOFT, Theme.ACCENT_INK, Theme.ACCENT_EDGE);
+                            } else if (notifyOnSuccess) {
+                                hideBanner();
+                            }
+                            boolean chainedWeight = (selectedDevice != null && activeTab == 1);
+                            boolean chainedInspections = (!chainedWeight && selectedHive != null
+                                    && activeTab == 2 && inspectPanel != null && inspectPanel.isShowingHistory());
+                            if (selectedDevice != null) {
+                                loadWeightMeasurements(weightPanel.getCurrentInterval(), weightPanel.getCurrentIndex(),
+                                        false, chainedWeight ? finishSpinner : null);
+                            }
+                            if (selectedHive != null) {
+                                loadHiveInspections(false, chainedInspections ? finishSpinner : null);
+                            }
+                            if (!chainedWeight && !chainedInspections && finishSpinner != null) {
+                                finishSpinner.run();
+                            }
+                        }
+                    });
+                } catch (final Throwable t) {
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            updateStatusPill();
+                            if (finishSpinner != null) finishSpinner.run();
+                        }
+                    });
                 }
-
-                reconcileLocationNames();
-                ensureSelectedTarget();
-
-                final boolean offlineNotice = anyNetError;
-                mainHandler.post(new Runnable() {
-                    @Override public void run() {
-                        updateStatusPill();
-                        rerenderAllVisible();
-                        if (offlineNotice) {
-                            showBanner(I18n.t("err_network"), Theme.ACCENT_SOFT, Theme.ACCENT_INK, Theme.ACCENT_EDGE);
-                        } else if (notifyOnSuccess) {
-                            hideBanner();
-                        }
-                        if (selectedDevice != null) {
-                            loadWeightMeasurements(weightPanel.getCurrentInterval(), weightPanel.getCurrentIndex());
-                        }
-                        if (selectedHive != null) {
-                            loadHiveInspections();
-                        }
-                    }
-                });
             }
         });
     }
@@ -1123,62 +1222,111 @@ public class MainActivity extends Activity {
     // --- Weight & Measurement Loading ---
 
     public void loadWeightMeasurements(final String interval, final int index) {
+        loadWeightMeasurements(interval, index, false, null);
+    }
+
+    public void loadWeightMeasurements(final String interval, final int index, final boolean notifyNetwork, final Runnable onComplete) {
         weightPanel.showLoading();
         bg.execute(new Runnable() {
             @Override public void run() {
-                if (isPublicDashboardMode() && selectedHive != null) {
-                    try {
-                        currentSeries = api.fetchPublicDashboardHiveSeries(store.getPublicDashboardCode(), selectedHive.id);
-                        currentSnapshot = null;
-                        lastNetworkOnline = true;
-                        mainHandler.post(new Runnable() {
-                            @Override public void run() {
-                                updateStatusPill();
-                                rerenderWeight();
-                            }
-                        });
-                    } catch (final TanenApiClient.ApiException e) {
-                        mainHandler.post(new Runnable() {
-                            @Override public void run() {
-                                showBanner(e.getMessage(), Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
-                            }
-                        });
+                try {
+                    if (isPublicDashboardMode() && selectedHive != null) {
+                        try {
+                            currentSeries = api.fetchPublicDashboardHiveSeries(store.getPublicDashboardCode(), selectedHive.id);
+                            currentSnapshot = null;
+                            lastNetworkOnline = true;
+                            mainHandler.post(new Runnable() {
+                                @Override public void run() {
+                                    if (selectedHive != null && currentSeries != null
+                                            && currentSeries.latestTime != null && currentSeries.latestTime.length() > 0) {
+                                        Models.SensorSnapshot snap = new Models.SensorSnapshot();
+                                        snap.deviceId = selectedHive.id;
+                                        snap.weightKg = currentSeries.latestWeight;
+                                        snap.tempIn = currentSeries.latestTempIn;
+                                        snap.tempOut = currentSeries.latestTempOut;
+                                        snap.humidity = currentSeries.latestHumidity;
+                                        snap.batteryV = currentSeries.latestBatteryV;
+                                        snap.time = currentSeries.latestTime;
+                                        selectedHive.snapshot = snap;
+                                    }
+                                    updateStatusPill();
+                                    rerenderWeight();
+                                    if (notifyNetwork) hideBanner();
+                                    if (onComplete != null) onComplete.run();
+                                }
+                            });
+                        } catch (final TanenApiClient.ApiException e) {
+                            lastNetworkOnline = false;
+                            mainHandler.post(new Runnable() {
+                                @Override public void run() {
+                                    updateStatusPill();
+                                    rerenderWeight();
+                                    showBanner(e.getMessage(), Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
+                                    if (onComplete != null) onComplete.run();
+                                }
+                            });
+                        }
+                        return;
                     }
-                    return;
-                }
 
-                if (selectedDevice == null) {
+                    if (selectedDevice == null) {
+                        mainHandler.post(new Runnable() {
+                            @Override public void run() {
+                                currentSnapshot = null;
+                                currentSeries = null;
+                                rerenderWeight();
+                                if (onComplete != null) onComplete.run();
+                            }
+                        });
+                        return;
+                    }
+
+                    final int devId = selectedDevice.id;
+                    boolean netErr = false;
+                    String errMsg = null;
+                    try {
+                        currentSnapshot = api.fetchLastValues(devId, true);
+                        currentSeries = api.fetchMeasurements(devId, interval, index, true);
+                        lastNetworkOnline = true;
+                        if (selectedHive != null && currentSnapshot != null) {
+                            selectedHive.snapshot = currentSnapshot;
+                        }
+                    } catch (TanenApiClient.ApiException e) {
+                        lastNetworkOnline = false;
+                        netErr = e.networkError;
+                        if (!netErr) errMsg = e.getMessage();
+                        currentSnapshot = api.getCachedLastValues(devId);
+                        try { currentSeries = api.fetchMeasurements(devId, interval, index, true); }
+                        catch (Throwable ignored) {}
+                    }
+
+                    final boolean finalNetErr = netErr;
+                    final String finalErrMsg = errMsg;
                     mainHandler.post(new Runnable() {
                         @Override public void run() {
-                            currentSnapshot = null;
-                            currentSeries = null;
+                            updateStatusPill();
                             rerenderWeight();
+                            if (notifyNetwork) {
+                                if (finalNetErr) {
+                                    showBanner(I18n.t("err_network"), Theme.ACCENT_SOFT, Theme.ACCENT_INK, Theme.ACCENT_EDGE);
+                                } else if (finalErrMsg != null && finalErrMsg.length() > 0) {
+                                    showBanner(finalErrMsg, Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
+                                } else {
+                                    hideBanner();
+                                }
+                            }
+                            if (onComplete != null) onComplete.run();
                         }
                     });
-                    return;
+                } catch (final Throwable t) {
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            updateStatusPill();
+                            rerenderWeight();
+                            if (onComplete != null) onComplete.run();
+                        }
+                    });
                 }
-
-                final int devId = selectedDevice.id;
-                try {
-                    currentSnapshot = api.fetchLastValues(devId, true);
-                    currentSeries = api.fetchMeasurements(devId, interval, index, true);
-                    lastNetworkOnline = true;
-                    if (selectedHive != null && currentSnapshot != null) {
-                        selectedHive.snapshot = currentSnapshot;
-                    }
-                } catch (TanenApiClient.ApiException e) {
-                    lastNetworkOnline = false;
-                    currentSnapshot = api.getCachedLastValues(devId);
-                    try { currentSeries = api.fetchMeasurements(devId, interval, index, true); }
-                    catch (Throwable ignored) {}
-                }
-
-                mainHandler.post(new Runnable() {
-                    @Override public void run() {
-                        updateStatusPill();
-                        rerenderWeight();
-                    }
-                });
             }
         });
     }
@@ -1186,22 +1334,48 @@ public class MainActivity extends Activity {
     // --- Inspections CRUD & Offline Sync ---
 
     public void loadHiveInspections() {
-        if (selectedHive == null || isPublicDashboardMode()) return;
+        loadHiveInspections(false, null);
+    }
+
+    public void loadHiveInspections(final boolean notifyNetwork, final Runnable onComplete) {
+        if (selectedHive == null || isPublicDashboardMode()) {
+            if (onComplete != null) mainHandler.post(onComplete);
+            return;
+        }
         final int hiveId = selectedHive.id;
         bg.execute(new Runnable() {
             @Override public void run() {
+                boolean netErr = false;
+                String errMsg = null;
                 try {
                     hiveInspections = api.fetchHiveInspections(hiveId, true);
                     lastNetworkOnline = true;
                 } catch (TanenApiClient.ApiException e) {
                     lastNetworkOnline = false;
+                    netErr = e.networkError;
+                    if (!netErr) errMsg = e.getMessage();
+                } catch (Throwable t) {
+                    errMsg = t.getMessage();
+                } finally {
+                    final boolean finalNetErr = netErr;
+                    final String finalErrMsg = errMsg;
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            updateStatusPill();
+                            if (activeTab == 2) inspectPanel.render();
+                            if (notifyNetwork) {
+                                if (finalNetErr) {
+                                    showBanner(I18n.t("err_network"), Theme.ACCENT_SOFT, Theme.ACCENT_INK, Theme.ACCENT_EDGE);
+                                } else if (finalErrMsg != null && finalErrMsg.length() > 0) {
+                                    showBanner(finalErrMsg, Theme.RED_SOFT, Theme.RED_INK, Theme.RED);
+                                } else {
+                                    hideBanner();
+                                }
+                            }
+                            if (onComplete != null) onComplete.run();
+                        }
+                    });
                 }
-                mainHandler.post(new Runnable() {
-                    @Override public void run() {
-                        updateStatusPill();
-                        if (activeTab == 2) inspectPanel.render();
-                    }
-                });
             }
         });
     }

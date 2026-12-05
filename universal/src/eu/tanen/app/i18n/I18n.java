@@ -1,8 +1,12 @@
 package eu.tanen.app.i18n;
 
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import eu.tanen.app.model.Models;
 
 public final class I18n {
@@ -34,8 +38,8 @@ public final class I18n {
         AR.put("about_btn", "؟ عن التطبيق");
         AR.put("hint_hold_tip", "\n\nتلميح: ثبّت إصبعك على أي قياس أو زر لعرض شرحه دون ملء الشاشة بالنصوص.");
         AR.put("hint_login", "سجّل دخولك بحساب منصة طنين أو أدخل رمز اللوحة العامة. يمكنك فحص اتصال التشفير TLS 1.3 لخادم api.tanen.eu قبل الدخول.");
-        AR.put("hint_hives", "يعرض خلاياك ووزن الميزان والحرارة والبطارية فوراً.\n• زر «الوزن» (برتقالي): مراقبة الميزان والرسم البياني.\n• زر «الفحص»: تسجيل أو مراجعة الفحص.");
-        AR.put("hint_weight", "يعرض الوزن الكلي بالكيلوجرام ومقدار التغيّر، وبجانبه حرارة الحضنة والخارج والرطوبة والبطارية.\nاضغط مطولاً على أي بطاقة لعرض وقت آخر قراءة والتفاصيل.");
+        AR.put("hint_hives", "يعرض خلاياك ووزن الميزان والحرارة والبطارية فوراً.\n• زر «الوزن» (برتقالي): مراقبة الميزان والرسم البياني.\n• زر «الفحص»: تسجيل أو مراجعة الفحص.\n• اسحب الشاشة للأسفل لتحديث البيانات.");
+        AR.put("hint_weight", "يعرض الوزن الكلي بالكيلوجرام ومقدار التغيّر، وبجانبه حرارة الحضنة والخارج والرطوبة والبطارية.\nاضغط مطولاً على أي بطاقة لعرض وقت آخر قراءة والتفاصيل.\n• اسحب الشاشة للأسفل لتحديث البيانات.");
         AR.put("hint_chart", "اختر الفترة (ساعة / يوم / أسبوع / شهر / سنة) وفعّل «\u200E°C\u200E» لإظهار منحنى الحرارة مع الوزن.\nالمس الرسم أو اسحب إصبعك أفقياً لقراءة أي نقطة.");
         AR.put("hint_inspect", "يُضبط تاريخ اليوم والوقت الحالي تلقائياً (اضغط على التاريخ أو الوقت لتغييره).\nاختر التقييم السريع أو افتح أي قسم من قائمة الفحص ثم اضغط «حفظ الفحص».");
         AR.put("ok_btn", "موافق");
@@ -85,6 +89,10 @@ public final class I18n {
         AR.put("btn_inspect", "الفحص");
         AR.put("no_sensor", "بدون ميزان");
         AR.put("last_reading", "آخر قراءة:");
+        AR.put("updated_prefix", "آخر تحديث: ");
+        AR.put("last_inspect_prefix", "آخر فحص: ");
+        AR.put("no_update_yet", "لا يوجد تحديث بعد");
+        AR.put("time_just_now", "الآن");
         AR.put("inspections_count", "فحصاً");
 
         // Weight panel
@@ -195,8 +203,8 @@ public final class I18n {
         DE.put("about_btn", "? Info");
         DE.put("hint_hold_tip", "\n\nTipp: Finger länger auf ein Element oder Messwert halten für Details.");
         DE.put("hint_login", "Mit Tanen-Konto anmelden oder öffentlichen Code nutzen. TLS 1.3 Verbindung zu api.tanen.eu lässt sich direkt testen.");
-        DE.put("hint_hives", "Zeigt Völker und aktuelle Sensordaten.\n• Waage: Gewicht & Verlaufskurve öffnen.\n• Durchsicht: Kontrolle erfassen.");
-        DE.put("hint_weight", "Gesamtgewicht, Temperatur, Feuchte und Batteriespannung. Karte gedrückt halten für Zeitstempel.");
+        DE.put("hint_hives", "Zeigt Völker und aktuelle Sensordaten.\n• Waage: Gewicht & Verlaufskurve öffnen.\n• Durchsicht: Kontrolle erfassen.\n• Zum Aktualisieren nach unten ziehen.");
+        DE.put("hint_weight", "Gesamtgewicht, Temperatur, Feuchte und Batteriespannung. Karte gedrückt halten für Zeitstempel.\n• Zum Aktualisieren nach unten ziehen.");
         DE.put("hint_chart", "Zeitraum wählen und Temp °C einblenden. Diagramm berühren oder horizontal ziehen für Einzelwerte.");
         DE.put("hint_inspect", "Heutiges Datum und aktuelle Uhrzeit sind automatisch gesetzt (zum Ändern Datum oder Zeit antippen).\nSchnellbewertung wählen oder Checkliste öffnen und speichern.");
         DE.put("ok_btn", "OK");
@@ -244,6 +252,10 @@ public final class I18n {
         DE.put("btn_inspect", "Durchsicht");
         DE.put("no_sensor", "Kein Sensor");
         DE.put("last_reading", "Letzte Messung:");
+        DE.put("updated_prefix", "Aktualisiert: ");
+        DE.put("last_inspect_prefix", "Letzte Durchsicht: ");
+        DE.put("no_update_yet", "Noch keine Daten");
+        DE.put("time_just_now", "gerade eben");
         DE.put("inspections_count", "Durchsichten");
 
         DE.put("weight_title", "Waage & Messwerte");
@@ -351,8 +363,8 @@ public final class I18n {
         EN.put("about_btn", "? About");
         EN.put("hint_hold_tip", "\n\nTip: Press & hold any reading, card, or control for an instant explanation.");
         EN.put("hint_login", "Sign in with your Tanen Platform account or open a public code. Use TLS 1.3 Test to verify encrypted connection.");
-        EN.put("hint_hives", "Displays hives with latest scale measurements.\n• Weight: live gauge & time-series chart.\n• Inspect: record & review colony checks.");
-        EN.put("hint_weight", "Live hive weight, period change, brood/ambient temperatures, humidity, and battery voltage. Hold any card for timestamp.");
+        EN.put("hint_hives", "Displays hives with latest scale measurements.\n• Weight: live gauge & time-series chart.\n• Inspect: record & review colony checks.\n• Pull down to refresh data.");
+        EN.put("hint_weight", "Live hive weight, period change, brood/ambient temperatures, humidity, and battery voltage. Hold any card for timestamp.\n• Pull down to refresh data.");
         EN.put("hint_chart", "Select interval and toggle Temp °C overlay. Touch or drag horizontally on chart to inspect exact values.");
         EN.put("hint_inspect", "Today's date and current time are selected by default (tap date or time to change).\nChoose quick assessment or open checklist sections and tap Save.");
         EN.put("ok_btn", "OK");
@@ -400,6 +412,10 @@ public final class I18n {
         EN.put("btn_inspect", "Inspect");
         EN.put("no_sensor", "No scale");
         EN.put("last_reading", "Last reading:");
+        EN.put("updated_prefix", "Updated ");
+        EN.put("last_inspect_prefix", "Last check: ");
+        EN.put("no_update_yet", "No updates yet");
+        EN.put("time_just_now", "just now");
         EN.put("inspections_count", "checks");
 
         EN.put("weight_title", "Weight & Sensors");
@@ -793,5 +809,130 @@ public final class I18n {
             return "\u200F\u200E" + ltrNumber + "\u200E " + unit;
         }
         return "\u200E" + ltrNumber + " " + unit + "\u200E";
+    }
+
+    /**
+     * Parses UTC or offset-qualified ISO-8601 / MySQL timestamps into epoch milliseconds
+     * without relying on java.time (API 26+) so Android 5.0+ (API 21+) stays supported.
+     */
+    public static long parseUtcTimestampMs(String raw) {
+        if (raw == null) return -1L;
+        String s = raw.trim();
+        int len = s.length();
+        if (len < 10 || s.charAt(4) != '-' || s.charAt(7) != '-') return -1L;
+        try {
+            int year = Integer.parseInt(s.substring(0, 4));
+            int month = Integer.parseInt(s.substring(5, 7));
+            int day = Integer.parseInt(s.substring(8, 10));
+            if (month < 1 || month > 12 || day < 1 || day > 31) return -1L;
+
+            int hour = 0;
+            int min = 0;
+            int sec = 0;
+            int idx = 10;
+            if (len >= 16 && (s.charAt(10) == 'T' || s.charAt(10) == ' ') && s.charAt(13) == ':') {
+                hour = Integer.parseInt(s.substring(11, 13));
+                min = Integer.parseInt(s.substring(14, 16));
+                idx = 16;
+                if (len >= 19 && s.charAt(16) == ':') {
+                    sec = Integer.parseInt(s.substring(17, 19));
+                    idx = 19;
+                }
+                if (hour < 0 || hour > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) return -1L;
+            }
+
+            if (idx < len && s.charAt(idx) == '.') {
+                idx++;
+                while (idx < len && Character.isDigit(s.charAt(idx))) {
+                    idx++;
+                }
+            }
+
+            int tzOffsetMinutes = 0;
+            if (idx < len) {
+                char tzCh = s.charAt(idx);
+                if (tzCh == '+' || tzCh == '-') {
+                    int sign = (tzCh == '+') ? 1 : -1;
+                    String off = s.substring(idx + 1).trim();
+                    int oh = 0;
+                    int om = 0;
+                    if (off.length() >= 5 && off.charAt(2) == ':') {
+                        oh = Integer.parseInt(off.substring(0, 2));
+                        om = Integer.parseInt(off.substring(3, 5));
+                    } else if (off.length() >= 4) {
+                        oh = Integer.parseInt(off.substring(0, 2));
+                        om = Integer.parseInt(off.substring(2, 4));
+                    } else if (off.length() >= 2) {
+                        oh = Integer.parseInt(off.substring(0, 2));
+                    } else {
+                        return -1L;
+                    }
+                    tzOffsetMinutes = sign * (oh * 60 + om);
+                } else if (tzCh != 'Z' && tzCh != 'z') {
+                    return -1L;
+                }
+            }
+
+            Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+            cal.clear();
+            cal.set(year, month - 1, day, hour, min, sec);
+            return cal.getTimeInMillis() - tzOffsetMinutes * 60_000L;
+        } catch (Throwable ignored) {
+            return -1L;
+        }
+    }
+
+    public static String formatTimeAgo(long tsMs, long nowMs) {
+        if (tsMs <= 0L) return null;
+        long diffMs = nowMs - tsMs;
+        if (diffMs < -120_000L) return null;
+        if (diffMs < 60_000L) return t("time_just_now");
+
+        long mins = diffMs / 60_000L;
+        long hours = mins / 60L;
+        long days = hours / 24L;
+        long months = Math.max(1L, days / 30L);
+        long years = Math.max(1L, days / 365L);
+
+        if ("ar".equals(currentLang)) {
+            if (mins < 60L) return arabicAgo(mins, "دقيقة", "دقيقتين", "دقائق", "دقيقة");
+            if (hours < 24L) return arabicAgo(hours, "ساعة", "ساعتين", "ساعات", "ساعة");
+            if (days < 30L) return arabicAgo(days, "يوم", "يومين", "أيام", "يوماً");
+            if (days < 365L) return arabicAgo(months, "شهر", "شهرين", "أشهر", "شهراً");
+            return arabicAgo(years, "سنة", "سنتين", "سنوات", "سنة");
+        }
+        if ("de".equals(currentLang)) {
+            if (mins < 60L) return "vor " + mins + " Min.";
+            if (hours < 24L) return "vor " + hours + " Std.";
+            if (days < 30L) return days == 1L ? "vor 1 Tag" : ("vor " + days + " Tagen");
+            if (days < 365L) return "vor " + months + " Mon.";
+            return years == 1L ? "vor 1 Jahr" : ("vor " + years + " Jahren");
+        }
+        if (mins < 60L) return mins + " min ago";
+        if (hours < 24L) return hours == 1L ? "1 hr ago" : (hours + " hrs ago");
+        if (days < 30L) return days == 1L ? "1 day ago" : (days + " days ago");
+        if (days < 365L) return months == 1L ? "1 mo ago" : (months + " mos ago");
+        return years == 1L ? "1 yr ago" : (years + " yrs ago");
+    }
+
+    private static String arabicAgo(long n, String one, String two, String few, String many) {
+        if (n <= 1L) return "منذ " + one;
+        if (n == 2L) return "منذ " + two;
+        if (n <= 10L) return "منذ \u200E" + n + "\u200E " + few;
+        return "منذ \u200E" + n + "\u200E " + many;
+    }
+
+    public static String formatLocalShortClock(long tsMs, long nowMs) {
+        Calendar tsCal = Calendar.getInstance();
+        tsCal.setTimeInMillis(tsMs);
+        Calendar nowCal = Calendar.getInstance();
+        nowCal.setTimeInMillis(nowMs);
+        boolean sameDay = tsCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)
+                && tsCal.get(Calendar.DAY_OF_YEAR) == nowCal.get(Calendar.DAY_OF_YEAR);
+        return new SimpleDateFormat(sameDay ? "HH:mm" : "MM-dd HH:mm", Locale.US).format(new Date(tsMs));
+    }
+
+    public static String formatLocalDateTime(long tsMs) {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date(tsMs));
     }
 }

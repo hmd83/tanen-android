@@ -23,6 +23,7 @@ import eu.tanen.app.model.Models;
 public final class HivesPanel {
     private final MainActivity host;
     private final ScrollView root;
+    private final PullToRefreshLayout refreshLayout;
     private final LinearLayout container;
     private final LinearLayout filterBar;
     private final LinearLayout gridHost;
@@ -35,6 +36,14 @@ public final class HivesPanel {
         root = new ScrollView(host);
         root.setFillViewport(true);
         root.setBackgroundColor(Theme.BG);
+
+        refreshLayout = new PullToRefreshLayout(host, root);
+        refreshLayout.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                HivesPanel.this.host.onPullRefresh(0);
+            }
+        });
 
         container = new LinearLayout(host);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -60,7 +69,11 @@ public final class HivesPanel {
     }
 
     public View getView() {
-        return root;
+        return refreshLayout;
+    }
+
+    public void setRefreshing(boolean refreshing) {
+        refreshLayout.setRefreshing(refreshing);
     }
 
     public void render(List<Models.Apiary> apiaries, List<Models.HiveItem> hives, List<Models.DeviceItem> devices) {
@@ -199,7 +212,7 @@ public final class HivesPanel {
         int sp = Theme.dp(host, 10);
         sensorBox.setPadding(sp, sp, sp, sp);
         Models.DeviceItem dev = findDeviceForHive(h, devices);
-        String tsHint = "";
+        String rawSensorTs = "";
         if (h.snapshot != null) {
             View wView;
             if (h.snapshot.weightKg != null) {
@@ -249,17 +262,79 @@ public final class HivesPanel {
                 sensorBox.addView(mainRow, Theme.lpMatchWrap(host, 0));
             }
             if (h.snapshot.time != null && h.snapshot.time.length() > 0) {
-                tsHint = formatTs(h.snapshot.time);
+                rawSensorTs = h.snapshot.time;
+            } else if (dev != null && dev.lastMessageReceived != null && dev.lastMessageReceived.length() > 0) {
+                rawSensorTs = dev.lastMessageReceived;
             }
         } else if (dev != null) {
             sensorBox.addView(Theme.label(host, dev.name + (dev.batteryVoltage != null ? " · " + Theme.ltr(I18n.formatDecimal(dev.batteryVoltage, 2) + "V") : ""), 17, Theme.DIM, true));
             if (dev.lastMessageReceived != null && dev.lastMessageReceived.length() > 0) {
-                tsHint = formatTs(dev.lastMessageReceived);
+                rawSensorTs = dev.lastMessageReceived;
             }
         } else {
             sensorBox.addView(Theme.label(host, I18n.t("no_sensor"), 17, Theme.DIM, true));
         }
+
+        boolean isInspectionFallback = false;
+        String rawTs = rawSensorTs;
+        if (rawTs.length() == 0 && h.lastInspectionDate != null && h.lastInspectionDate.length() > 0) {
+            isInspectionFallback = true;
+            rawTs = h.lastInspectionDate;
+        }
+        long nowMs = System.currentTimeMillis();
+        long tsMs = rawTs.length() > 0 ? I18n.parseUtcTimestampMs(rawTs) : -1L;
+
+        int dotColor = Theme.BORDER;
+        int textColor = Theme.DIM;
+        if (!isInspectionFallback && tsMs > 0L) {
+            long ageMs = Math.max(0L, nowMs - tsMs);
+            if (ageMs <= 2L * 3600_000L) {
+                dotColor = Theme.GREEN;
+            } else if (ageMs <= 24L * 3600_000L) {
+                dotColor = Theme.ACCENT_EDGE;
+            } else {
+                dotColor = Theme.RED;
+                textColor = Theme.RED_INK;
+            }
+        }
+
+        View freshDot = new View(host);
+        freshDot.setBackgroundDrawable(Theme.box(host, dotColor, dotColor, 0, 999));
+        freshDot.setLayoutParams(new LinearLayout.LayoutParams(Theme.dp(host, 8), Theme.dp(host, 8)));
+
+        String statusText;
+        if (rawTs.length() > 0) {
+            String prefix = I18n.t(isInspectionFallback ? "last_inspect_prefix" : "updated_prefix");
+            String rel = tsMs > 0L ? I18n.formatTimeAgo(tsMs, nowMs) : null;
+            statusText = prefix + (rel != null ? rel : Theme.ltr(formatTs(rawTs)));
+        } else {
+            statusText = I18n.t("no_update_yet");
+        }
+        TextView updatedTv = Theme.label(host, statusText, cardWidthDp < 360 ? 12 : 13, textColor, true);
+        updatedTv.setSingleLine(true);
+        updatedTv.setIncludeFontPadding(false);
+        updatedTv.setEllipsize(TextUtils.TruncateAt.END);
+        updatedTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (cardWidthDp >= 360 && tsMs > 0L) {
+            TextView clockTv = Theme.mono(host, I18n.formatLocalShortClock(tsMs, nowMs), 12, Theme.DIM, false);
+            clockTv.setSingleLine(true);
+            clockTv.setIncludeFontPadding(false);
+            clockTv.setGravity(Theme.endGravity() | Gravity.CENTER_VERTICAL);
+            sensorBox.addView(Theme.row(host, 6, freshDot, updatedTv, clockTv), Theme.lpMatchWrap(host, 6));
+        } else {
+            sensorBox.addView(Theme.row(host, 6, freshDot, updatedTv), Theme.lpMatchWrap(host, 6));
+        }
+
         card.addView(sensorBox, Theme.lpMatchWrap(host, 8));
+
+        long sensorTsMs = rawSensorTs.length() > 0 ? I18n.parseUtcTimestampMs(rawSensorTs) : -1L;
+        String tsHint = "";
+        if (sensorTsMs > 0L) {
+            tsHint = I18n.formatLocalDateTime(sensorTsMs);
+        } else if (rawSensorTs.length() > 0) {
+            tsHint = formatTs(rawSensorTs);
+        }
 
         // Finger-hold detailed tooltip on card & measurement strip
         StringBuilder detailHint = new StringBuilder();

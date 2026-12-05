@@ -18,6 +18,7 @@ import eu.tanen.app.net.TlsEngine;
 public final class SettingsPanel {
     private final MainActivity host;
     private final ScrollView root;
+    private final PullToRefreshLayout refreshLayout;
     private final LinearLayout container;
 
     private TextView accountTv;
@@ -36,6 +37,14 @@ public final class SettingsPanel {
         root.setFillViewport(true);
         root.setBackgroundColor(Theme.BG);
 
+        refreshLayout = new PullToRefreshLayout(host, root);
+        refreshLayout.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                SettingsPanel.this.host.onPullRefresh(3);
+            }
+        });
+
         container = new LinearLayout(host);
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = Theme.dp(host, 10);
@@ -46,7 +55,11 @@ public final class SettingsPanel {
     }
 
     public View getView() {
-        return root;
+        return refreshLayout;
+    }
+
+    public void setRefreshing(boolean refreshing) {
+        refreshLayout.setRefreshing(refreshing);
     }
 
     private void build() {

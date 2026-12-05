@@ -60,6 +60,7 @@ public final class InspectPanel {
 
     private final MainActivity host;
     private final ScrollView root;
+    private final PullToRefreshLayout refreshLayout;
     private final LinearLayout container;
 
     private Button newModeBtn;
@@ -112,6 +113,14 @@ public final class InspectPanel {
         root.setFillViewport(true);
         root.setBackgroundColor(Theme.BG);
 
+        refreshLayout = new PullToRefreshLayout(host, root);
+        refreshLayout.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                InspectPanel.this.host.onPullRefresh(2);
+            }
+        });
+
         container = new LinearLayout(host);
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = Theme.dp(host, 8);
@@ -122,7 +131,15 @@ public final class InspectPanel {
     }
 
     public View getView() {
-        return root;
+        return refreshLayout;
+    }
+
+    public boolean isShowingHistory() {
+        return showHistory;
+    }
+
+    public void setRefreshing(boolean refreshing) {
+        refreshLayout.setRefreshing(refreshing);
     }
 
     public FormState saveState() {
